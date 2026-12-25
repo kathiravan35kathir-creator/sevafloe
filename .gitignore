@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# build output (large installers)
+dist/
+
+# app data, databases and secrets
+MaiyamDesk-Data/
+web/data/
+*.db
+*.db-shm
+*.db-wal
+secret.key
+.env
+.env.*
+
+# local Claude settings
+.claude/settings.local.json
+
+# OS junk
+Thumbs.db
+.DS_Store

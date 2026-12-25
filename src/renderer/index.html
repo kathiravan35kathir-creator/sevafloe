@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ta" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+  <title>Maiyam Desk</title>
+  <link rel="stylesheet" href="styles.css">
+  <style id="page-style"></style>
+</head>
+<body>
+  <div id="app">
+    <aside class="rail">
+      <div class="brand">
+        <span class="brand-mark">ம</span>
+        <div class="brand-txt"><b>Maiyam Desk</b><small id="center-name"></small></div>
+      </div>
+      <nav id="rail-nav"></nav>
+      <div class="rail-foot">
+        <label class="staff"><span>Staff</span><select id="staff-select"></select></label>
+        <button class="icon-btn" id="theme-btn" title="Light / Dark"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="gsearch">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input id="global-search" placeholder="Mobile எண், பெயர், card no, receipt / ack no…" autocomplete="off" spellcheck="false">
+          <kbd>Ctrl K</kbd>
+          <div id="search-results" class="search-results" hidden></div>
+        </div>
+        <button class="btn" id="btn-new-customer">+ Customer <kbd>F2</kbd></button>
+        <button class="btn primary" id="btn-new-app">+ Application <kbd>F3</kbd></button>
+      </header>
+      <section id="view" class="view"></section>
+    </main>
+  </div>
+  <div id="scrim" class="scrim"></div>
+  <aside id="drawer" class="drawer"></aside>
+  <div id="modal" class="modal"></div>
+  <div id="toast" class="toast"></div>
+  <div id="print-area"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

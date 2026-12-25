@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
+  <title>Login — Maiyam Desk</title>
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/login.css">
+</head>
+<body>
+  <main class="wrap">
+    <section class="intro">
+      <div class="brand"><img src="/icon.png" alt=""><div><b>Maiyam Desk</b><small>E-Sevai மைய மேலாண்மை</small></div></div>
+      <h1>உங்கள் மையத்தின் எல்லா வேலையும்<br>ஒரே இடத்தில்.</h1>
+      <ul>
+        <li><b>Admin</b> — முழு கட்டுப்பாடு, Settings, Manager &amp; Employee கணக்குகள்</li>
+        <li><b>Manager</b> — தினசரி வேலை, வரவு/செலவு, Reports, Employee கணக்குகள்</li>
+        <li><b>Employee</b> — Customers, Applications, Camp Queue, Reminders</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <div id="setup" hidden>
+        <h2>முதல் முறை அமைப்பு</h2>
+        <p class="sub">Admin கணக்கை உருவாக்கவும். இதை வைத்து Manager, Employee கணக்குகளை பிறகு உருவாக்கலாம்.</p>
+        <form id="setup-form" autocomplete="off">
+          <label>முழு பெயர்<input name="name" required autofocus></label>
+          <label>Username<input name="username" required pattern="[a-zA-Z0-9._\-]{3,32}" autocomplete="username"></label>
+          <label>Password<input name="password" type="password" required minlength="6" autocomplete="new-password"></label>
+          <label>Password மீண்டும்<input name="password2" type="password" required minlength="6" autocomplete="new-password"></label>
+          <button class="go">Admin கணக்கை உருவாக்கு</button>
+          <p class="err" id="setup-err"></p>
+        </form>
+      </div>
+
+      <div id="login" hidden>
+        <div class="portals" role="tablist">
+          <button type="button" data-p="admin" role="tab"><span>🛡️</span>Admin</button>
+          <button type="button" data-p="manager" role="tab"><span>🧑‍💼</span>Manager</button>
+          <button type="button" data-p="employee" role="tab"><span>👤</span>Employee</button>
+        </div>
+        <h2 id="portal-title">Login</h2>
+        <p class="sub" id="portal-sub"></p>
+        <form id="login-form">
+          <label>Username<input name="username" required autocomplete="username" autofocus></label>
+          <label>Password
+            <span class="pw"><input name="password" type="password" required autocomplete="current-password"><button type="button" id="pw-eye" title="காட்டு / மறை">👁</button></span>
+          </label>
+          <button class="go" id="login-btn">Login</button>
+          <p class="err" id="login-err"></p>
+        </form>
+        <p class="foot">Password மறந்துவிட்டால்: Employee → Manager / Admin-இடம், Manager → Admin-இடம் கேட்கவும்.</p>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>
