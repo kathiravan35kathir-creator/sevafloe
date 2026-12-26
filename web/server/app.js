@@ -334,8 +334,12 @@ function createApp({ serveStatic = true } = {}) {
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
     console.error(err);
-    const msg = /SECRET_KEY/.test(err.message) ? 'Server-ல் SECRET_KEY அமைக்கப்படவில்லை' : 'Server பிழை';
-    res.status(500).json({ error: msg });
+    const m = String(err.message || '');
+    let msg = 'Server பிழை', code = 'SERVER_ERROR';
+    if (/SECRET_KEY/.test(m)) { msg = 'Server-ல் SECRET_KEY அமைக்கப்படவில்லை'; code = 'SECRET_KEY_MISSING'; }
+    else if (m === 'DB_NOT_CONFIGURED') { msg = 'Database இணைக்கப்படவில்லை (Netlify DB / NETLIFY_DATABASE_URL இல்லை)'; code = m; }
+    else if (m.startsWith('DB_CONNECT_FAILED')) { msg = 'Database-உடன் இணைக்க முடியவில்லை'; code = m; }
+    res.status(500).json({ error: msg, code });
   });
   return app;
 }

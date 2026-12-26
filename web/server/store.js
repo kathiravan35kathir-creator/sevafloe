@@ -49,9 +49,17 @@ const NUMERIC = new Set(['n', 'expires_at', 'version', 'deleted', 'active', 'cou
 const fixRow = (r) => { for (const k in r) if (NUMERIC.has(k) && r[k] != null) r[k] = Number(r[k]); return r; };
 
 let ready;
+const SERVERLESS = !!(process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NETLIFY);
+class DbError extends Error { constructor(code, cause) { super(code); this.code = code; this.cause = cause; } }
 function open() {
   if (ready) return ready;
-  ready = DIALECT === 'pg' ? openPg() : openSqlite();
+  if (DIALECT === 'sqlite' && SERVERLESS) {
+    // Netlify has no disk for SQLite: the Netlify DB extension must provide NETLIFY_DATABASE_URL.
+    return Promise.reject(new DbError('DB_NOT_CONFIGURED'));
+  }
+  ready = DIALECT === 'pg'
+    ? openPg().catch((e) => { throw new DbError('DB_CONNECT_FAILED:' + (e.code || e.name || 'error'), e); })
+    : openSqlite();
   ready.catch(() => { ready = null; }); // allow a retry on the next request
   return ready;
 }

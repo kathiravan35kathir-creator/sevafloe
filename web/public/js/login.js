@@ -42,6 +42,7 @@ function setPortal(p) {
   const me = await fetch('/api/me').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (me && me.user && me.user.role === portal) { location.href = '/'; return; }
   $('#login').hidden = false;
+  if (s.error) $('#login-err').textContent = `Server பிழை: ${s.error}${s.code ? ` (${s.code})` : ''}`;
   document.querySelectorAll('.portals button').forEach((b) => { b.onclick = () => setPortal(b.dataset.p); });
   setPortal(portal);
   $('#pw-eye').onclick = () => { const i = $('#login-form').password; i.type = i.type === 'password' ? 'text' : 'password'; };
