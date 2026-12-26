@@ -25,6 +25,7 @@
         <h2>முதல் முறை அமைப்பு</h2>
         <p class="sub">Admin கணக்கை உருவாக்கவும். இதை வைத்து Manager, Employee கணக்குகளை பிறகு உருவாக்கலாம்.</p>
         <form id="setup-form" autocomplete="off">
+          <label id="setup-code-row" hidden>Setup code<input name="setupCode" type="password" autocomplete="off"></label>
           <label>முழு பெயர்<input name="name" required autofocus></label>
           <label>Username<input name="username" required pattern="[a-zA-Z0-9._\-]{3,32}" autocomplete="username"></label>
           <label>Password<input name="password" type="password" required minlength="6" autocomplete="new-password"></label>

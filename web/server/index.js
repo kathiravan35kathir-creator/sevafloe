@@ -63,12 +63,21 @@ function visible(user, coll, data) {
 }
 
 // ================= auth routes =================
-app.get('/api/setup-status', (_req, res) => res.json({ needsSetup: q.userCount.get().n === 0 }));
+// On a public server set SETUP_CODE so only the owner can create the first Admin.
+const SETUP_CODE = process.env.SETUP_CODE || '';
+const sha = (v) => require('crypto').createHash('sha256').update(String(v || '')).digest();
+const setupCodeOk = (v) => !SETUP_CODE || require('crypto').timingSafeEqual(sha(v), sha(SETUP_CODE));
+app.get('/api/setup-status', (_req, res) => {
+  const needsSetup = q.userCount.get().n === 0;
+  res.json({ needsSetup, needsCode: needsSetup && !!SETUP_CODE });
+});
 
 app.post('/api/setup', (req, res) => {
+  if (A.isLocked('setup', 10)) return res.status(429).json({ error: 'பல தவறான முயற்சிகள். 15 நிமிடம் கழித்து முயற்சிக்கவும்.' });
   const create = db.transaction(() => {
     if (q.userCount.get().n > 0) return { status: 409, body: { error: 'Admin ஏற்கனவே உருவாக்கப்பட்டுள்ளது' } };
-    const { name, username, password } = req.body || {};
+    const { name, username, password, setupCode } = req.body || {};
+    if (!setupCodeOk(setupCode)) return { status: 403, body: { error: 'Setup code தவறு' } };
     const err = A.validateUsername(username) || A.validatePassword(password) || (!String(name || '').trim() && 'பெயர் தேவை');
     if (err) return { status: 400, body: { error: err } };
     const id = uid();
@@ -76,6 +85,7 @@ app.post('/api/setup', (req, res) => {
     return { status: 200, id };
   });
   const r = create();
+  if (r.status === 403) A.noteFail('setup');
   if (r.status !== 200) return res.status(r.status).json(r.body);
   A.createSession(res, req, r.id);
   res.json({ user: publicUser(q.userById.get(r.id)) });
@@ -85,17 +95,18 @@ app.post('/api/login', (req, res) => {
   const { username, password, portal } = req.body || {};
   if (typeof username !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Username, password தேவை' });
   const key = A.throttleKey(req, username);
-  const mins = A.isLocked(key);
+  const ukey = 'user|' + username.trim().toLowerCase(); // across all IPs (IP can be spoofed behind proxies)
+  const mins = A.isLocked(key) || A.isLocked(ukey, 40);
   if (mins) return res.status(429).json({ error: `பல தவறான முயற்சிகள். ${mins} நிமிடம் கழித்து முயற்சிக்கவும்.` });
   const u = q.userByName.get(username.trim());
   const ok = A.verifyPassword(password, u ? u.pass_hash : A.DUMMY) && u;
-  if (!ok) { A.noteFail(key); return res.status(401).json({ error: 'Username அல்லது password தவறு' }); }
+  if (!ok) { A.noteFail(key); A.noteFail(ukey); return res.status(401).json({ error: 'Username அல்லது password தவறு' }); }
   if (!u.active) return res.status(403).json({ error: 'இந்த கணக்கு முடக்கப்பட்டுள்ளது. Admin-ஐ தொடர்பு கொள்ளவும்.' });
   if (portal && A.ROLES.includes(portal) && portal !== u.role) {
     A.noteFail(key);
     return res.status(403).json({ error: `இது ${portal} portal. உங்கள் கணக்கு ${u.role} — ${u.role} portal-ல் login செய்யவும்.`, role: u.role });
   }
-  A.clearFails(key);
+  A.clearFails(key); A.clearFails(ukey);
   q.touchLogin.run(now(), u.id);
   A.createSession(res, req, u.id);
   res.json({ user: publicUser(u) });

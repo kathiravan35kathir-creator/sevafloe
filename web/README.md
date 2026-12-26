@@ -42,3 +42,11 @@ All of these rules are also enforced on the server, so hiding a button is not th
 | `SECRET_KEY` | — | Use this instead of `secret.key` (good for cloud hosting) |
 
 To put it on the internet you must use HTTPS. Run it behind a reverse proxy or tunnel and set `COOKIE_SECURE=1` and `TRUST_PROXY=1`.
+
+## Run on the internet (Render, always on)
+`render.yaml` at the repo root sets everything up:
+1. https://dashboard.render.com → **New → Blueprint** → connect this GitHub repo.
+2. When it asks for **SETUP_CODE**, type a secret code only you know. You need it once, to create the first Admin.
+3. Deploy. Then open the `https://….onrender.com` link and create the Admin using that code.
+
+Uses the Starter plan + a 1 GB disk (needed so data survives restarts). `SECRET_KEY` is generated automatically, so don't change it later or saved portal passwords can't be decrypted.

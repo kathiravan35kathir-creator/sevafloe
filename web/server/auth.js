@@ -72,11 +72,11 @@ setInterval(() => purge.run(Date.now()), 3600000).unref();
 const fails = new Map();
 const WINDOW = 15 * 60000;
 function throttleKey(req, username) { return `${req.ip}|${String(username).toLowerCase()}`; }
-function isLocked(key) {
+function isLocked(key, limit = 8) {
   const f = fails.get(key);
   if (!f) return 0;
   if (Date.now() - f.first > WINDOW) { fails.delete(key); return 0; }
-  return f.count >= 8 ? Math.ceil((f.first + WINDOW - Date.now()) / 60000) : 0;
+  return f.count >= limit ? Math.ceil((f.first + WINDOW - Date.now()) / 60000) : 0;
 }
 function noteFail(key) {
   const f = fails.get(key);

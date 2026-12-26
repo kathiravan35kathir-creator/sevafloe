@@ -29,11 +29,12 @@ function setPortal(p) {
   const s = await fetch('/api/setup-status').then((r) => r.json()).catch(() => ({}));
   if (s.needsSetup) {
     $('#setup').hidden = false;
+    if (s.needsCode) { $('#setup-code-row').hidden = false; $('#setup-form').setupCode.required = true; }
     $('#setup-form').onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
       if (f.password.value !== f.password2.value) { $('#setup-err').textContent = 'இரண்டு password-உம் ஒன்றாக இல்லை'; return; }
-      try { await post('/api/setup', { name: f.name.value, username: f.username.value, password: f.password.value }); location.href = '/'; }
+      try { await post('/api/setup', { name: f.name.value, username: f.username.value, password: f.password.value, setupCode: f.setupCode.value }); location.href = '/'; }
       catch (err) { $('#setup-err').textContent = err.message; }
     };
     return;
