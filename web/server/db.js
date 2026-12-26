@@ -1,42 +1,15 @@
-// Counters (meta table) and encryption for saved portal passwords.
+// Encryption for saved portal passwords (AES-256-GCM).
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { open, DIALECT, DATA_DIR } = require('./store');
+const { KIND } = require('./repo');
+const { DATA_DIR } = require('./store');
 
-async function meta(d, key, def = null) {
-  const r = await d.get('SELECT value FROM meta WHERE key = ?', [key]);
-  return r ? r.value : def;
-}
-const setMeta = (d, key, value) =>
-  d.run('INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, String(value)]);
-
-// Atomic +1 on a counter (row lock in Postgres, single writer in SQLite).
-async function incr(d, key) {
-  const r = await d.get(
-    `INSERT INTO meta(key, value) VALUES(?, '1')
-     ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(meta.value AS INTEGER) + 1 AS TEXT)
-     RETURNING value`, [key]);
-  return Number(r.value);
-}
-// Raise a counter to at least `n`.
-const raiseTo = (d, key, n) =>
-  d.run(`INSERT INTO meta(key, value) VALUES(?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value
-         WHERE CAST(meta.value AS INTEGER) < CAST(excluded.value AS INTEGER)`, [key, String(n)]);
-
-// Monotonic change counter used by clients to pull "changes since".
-const nextVersion = (d) => incr(d, 'version');
-const currentVersion = async (d) => Number(await meta(d, 'version', '0'));
-
-// ---------- encryption key: SECRET_KEY env var, or data/secret.key on a local install ----------
 let KEY;
 function secretKey() {
   if (KEY) return KEY;
   if (process.env.SECRET_KEY) return (KEY = crypto.createHash('sha256').update(process.env.SECRET_KEY).digest());
-  if (DIALECT === 'pg' && !process.env.ALLOW_KEY_FILE) {
-    throw new Error('SECRET_KEY environment variable is not set');
-  }
+  if (KIND !== 'sqlite') throw new Error('SECRET_KEY environment variable is not set');
   const file = path.join(DATA_DIR, 'secret.key');
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(file)) fs.writeFileSync(file, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
@@ -60,5 +33,4 @@ function decrypt(blob) {
     return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
   } catch (_) { return null; }
 }
-
-module.exports = { open, DIALECT, DATA_DIR, meta, setMeta, incr, raiseTo, nextVersion, currentVersion, encrypt, decrypt };
+module.exports = { encrypt, decrypt };

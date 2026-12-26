@@ -1,7 +1,7 @@
 // Passwords, sessions, login throttling and role rules.
 // Everything lives in the database so it also works on serverless hosts (Netlify Functions).
 const crypto = require('crypto');
-const { open } = require('./store');
+const { repo } = require('./repo');
 
 const SESSION_DAYS = Number(process.env.SESSION_DAYS || 7);
 const COOKIE = 'md_sess';
@@ -37,11 +37,11 @@ function validateUsername(u) {
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
 async function createSession(res, req, userId) {
-  const d = await open();
+  const r = await repo();
   const token = crypto.randomBytes(32).toString('hex');
   const exp = Date.now() + SESSION_DAYS * 86400000;
-  await d.run('INSERT INTO sessions(token_hash, user_id, expires_at) VALUES (?, ?, ?)', [sha(token), userId, exp]);
-  if (Math.random() < 0.05) await d.run('DELETE FROM sessions WHERE expires_at < ?', [Date.now()]); // occasional cleanup
+  await r.insertSession(sha(token), userId, exp);
+  if (Math.random() < 0.05) await r.purgeSessions(Date.now()); // occasional cleanup
   res.setHeader('Set-Cookie', cookieStr(req, token, SESSION_DAYS * 86400));
 }
 function cookieStr(req, value, maxAge) {
@@ -55,41 +55,28 @@ function readToken(req) {
 async function sessionUser(req) {
   const t = readToken(req);
   if (!t) return null;
-  const d = await open();
-  const row = await d.get(
-    `SELECT u.id, u.username, u.name, u.role, u.active, s.expires_at
-     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, [sha(t)]);
+  const row = await (await repo()).sessionWithUser(sha(t));
   if (!row || row.expires_at < Date.now() || !row.active) return null;
   return { id: row.id, username: row.username, name: row.name, role: row.role };
 }
 async function destroySession(req, res) {
   const t = readToken(req);
-  if (t) await (await open()).run('DELETE FROM sessions WHERE token_hash = ?', [sha(t)]);
+  if (t) await (await repo()).deleteSession(sha(t));
   res.setHeader('Set-Cookie', cookieStr(req, '', 0));
 }
-const delUserSessions = async (d, userId) => d.run('DELETE FROM sessions WHERE user_id = ?', [userId]);
 
 // ---------- login throttling (stored in DB) ----------
 const WINDOW = 15 * 60000;
 function throttleKey(req, username) { return `${req.ip}|${String(username).toLowerCase()}`; }
 async function isLocked(key, limit = 8) {
-  const d = await open();
-  const f = await d.get('SELECT count, first_at FROM fails WHERE key = ?', [key]);
+  const r = await repo();
+  const f = await r.getFail(key);
   if (!f) return 0;
-  if (Date.now() - f.first_at > WINDOW) { await d.run('DELETE FROM fails WHERE key = ?', [key]); return 0; }
+  if (Date.now() - f.first_at > WINDOW) { await r.clearFail(key); return 0; }
   return f.count >= limit ? Math.ceil((f.first_at + WINDOW - Date.now()) / 60000) : 0;
 }
-async function noteFail(key) {
-  const d = await open();
-  const t = Date.now();
-  await d.run(
-    `INSERT INTO fails(key, count, first_at) VALUES (?, 1, ?)
-     ON CONFLICT(key) DO UPDATE SET
-       count = CASE WHEN fails.first_at < ? THEN 1 ELSE fails.count + 1 END,
-       first_at = CASE WHEN fails.first_at < ? THEN excluded.first_at ELSE fails.first_at END`,
-    [key, t, t - WINDOW, t - WINDOW]);
-}
-const clearFails = async (key) => (await open()).run('DELETE FROM fails WHERE key = ?', [key]);
+const noteFail = async (key) => (await repo()).noteFail(key, Date.now(), WINDOW);
+const clearFails = async (key) => (await repo()).clearFail(key);
 
 // ---------- middleware ----------
 async function requireAuth(req, res, next) {
@@ -112,6 +99,6 @@ function canManage(actorRole, targetRole) {
 
 module.exports = {
   ROLES, hashPassword, verifyPassword, DUMMY, validatePassword, validateUsername,
-  createSession, sessionUser, destroySession, delUserSessions,
+  createSession, sessionUser, destroySession,
   throttleKey, isLocked, noteFail, clearFails, requireAuth, requireRole, canManage,
 };

@@ -1,4 +1,4 @@
-# Netlify: static site from web/public + the API as a Netlify Function, data in Netlify DB (Postgres).
+# Netlify: static site from web/public + the API as a Netlify Function, data in Firebase Firestore.
 [build]
   base = "web"
   publish = "public"
@@ -10,7 +10,7 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
-  external_node_modules = ["pg"]
+  external_node_modules = ["@google-cloud/firestore", "pg"]
 
 [[redirects]]
   from = "/api/*"

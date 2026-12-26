@@ -43,21 +43,31 @@ All of these rules are also enforced on the server, so hiding a button is not th
 
 To put it on the internet you must use HTTPS. Run it behind a reverse proxy or tunnel and set `COOKIE_SECURE=1` and `TRUST_PROXY=1`.
 
-## Run on the internet (Netlify)
-`netlify.toml` (repo root) sets this up: the pages are served from `web/public`, `/api/*` runs as a Netlify Function
-(`web/netlify/functions/api.js`), and data is stored in **Netlify DB (Postgres)**. Netlify has no permanent disk, so SQLite is not used there.
+## Run on the internet (Netlify + Firebase)
+`netlify.toml` (repo root) sets this up: pages are served from `web/public`, `/api/*` runs as a Netlify Function
+(`web/netlify/functions/api.js`), and data is stored in **Firebase Cloud Firestore**.
+The browser never talks to Firebase directly. Only the server function does, using a service-account key.
 
-1. https://app.netlify.com → **Add new project → Import an existing project → GitHub** → pick this repo. The build settings come from `netlify.toml`, so leave them as they are.
-2. **Add the database:** in the project, open **Extensions → Neon (Netlify DB)** and connect it (or run `npx netlify db init`). This sets `NETLIFY_DATABASE_URL` automatically.
-   **Claim the database** to a free Neon account when Netlify asks. An unclaimed database is deleted after 7 days.
-3. **Project configuration → Environment variables**, add:
-   - `SECRET_KEY`: a long random text (it encrypts saved portal passwords; never change or lose it). To make one in PowerShell:
-     `[Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }))`
-   - `SETUP_CODE`: a secret code only you know, needed once to create the first Admin.
-4. **Deploys → Trigger deploy**. Open `https://<your-project>.netlify.app` and create the Admin using the setup code.
+**1. Firebase**
+1. https://console.firebase.google.com → **Create a project** (Google Analytics is not needed).
+2. **Build → Firestore Database → Create database** → choose **Production mode** and a nearby location (e.g. `asia-south1` Mumbai).
+   Production mode blocks direct browser access, which is what we want.
+3. **Project settings (gear) → Service accounts → Generate new private key**. A `.json` file downloads.
+   Keep it private: it gives full access to the database. Never put it in GitHub.
+
+**2. Netlify → Project configuration → Environment variables** (scope: Functions)
+- `FIREBASE_SERVICE_ACCOUNT`: paste the **whole content** of that .json file.
+- `SECRET_KEY`: a long random text (encrypts saved portal passwords; never change or lose it). PowerShell:
+  `[Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }))`
+- `SETUP_CODE`: a secret code only you know, needed once to create the first Admin.
+
+**3. Deploys → Trigger deploy.** Open `https://<your-project>.netlify.app` and create the Admin with the setup code.
+`/api/setup-status` shows `"db":"firestore"` when everything is connected.
 
 Notes:
 - Every push to GitHub redeploys automatically.
-- Open tabs check for changes every 20 seconds (paused while the tab is hidden). Each check is one Function call, so very heavy use can go past Netlify's free limits.
-- A Netlify Function request can be at most about 6 MB, so restoring a very large backup file may fail there. If it does, restore on the local version and copy the data across.
-- The same code still runs on your PC/LAN with SQLite (`Start-Maiyam-Website.bat`). Data in the two places is separate.
+- Firebase's free (Spark) plan allows about 50,000 document reads a day. Opening the app reads every record once,
+  and after that only changes are read (open tabs check every 20 s, paused while hidden). A large center may need the pay-as-you-go (Blaze) plan.
+- A Firestore document can be at most 1 MB, so keep attached photos small.
+- A Netlify Function request can be at most about 6 MB, so restore very large backups on the local version instead.
+- Without Firebase settings the same code uses Postgres if `NETLIFY_DATABASE_URL`/`DATABASE_URL` is set, otherwise SQLite on your PC/LAN (`Start-Maiyam-Website.bat`).
