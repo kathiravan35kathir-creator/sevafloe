@@ -70,7 +70,7 @@ async function pushChanges(obj) {
 }
 
 async function poll() {
-  if (isDirty() || !remoteHandler) return;
+  if (isDirty() || !remoteHandler || document.hidden) return; // hidden tabs do not poll (saves server calls)
   try {
     const r = await api(`/api/changes?since=${version}`);
     if (isDirty()) return; // a local edit started meanwhile; next round will catch up
@@ -109,7 +109,8 @@ const desk = {
     obj.notified = lp.notified || {};
     takeSnapshot(obj);
     if (!data.docs.settings) snap.docs.settings = undefined; // admin's first save will store defaults
-    setInterval(poll, 12000);
+    setInterval(poll, 20000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     return obj;
   },
   save(obj) {

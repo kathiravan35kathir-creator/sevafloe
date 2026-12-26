@@ -43,10 +43,21 @@ All of these rules are also enforced on the server, so hiding a button is not th
 
 To put it on the internet you must use HTTPS. Run it behind a reverse proxy or tunnel and set `COOKIE_SECURE=1` and `TRUST_PROXY=1`.
 
-## Run on the internet (Render, always on)
-`render.yaml` at the repo root sets everything up:
-1. https://dashboard.render.com → **New → Blueprint** → connect this GitHub repo.
-2. When it asks for **SETUP_CODE**, type a secret code only you know. You need it once, to create the first Admin.
-3. Deploy. Then open the `https://….onrender.com` link and create the Admin using that code.
+## Run on the internet (Netlify)
+`netlify.toml` (repo root) sets this up: the pages are served from `web/public`, `/api/*` runs as a Netlify Function
+(`web/netlify/functions/api.js`), and data is stored in **Netlify DB (Postgres)**. Netlify has no permanent disk, so SQLite is not used there.
 
-Uses the Starter plan + a 1 GB disk (needed so data survives restarts). `SECRET_KEY` is generated automatically, so don't change it later or saved portal passwords can't be decrypted.
+1. https://app.netlify.com → **Add new project → Import an existing project → GitHub** → pick this repo. The build settings come from `netlify.toml`, so leave them as they are.
+2. **Add the database:** in the project, open **Extensions → Neon (Netlify DB)** and connect it (or run `npx netlify db init`). This sets `NETLIFY_DATABASE_URL` automatically.
+   **Claim the database** to a free Neon account when Netlify asks. An unclaimed database is deleted after 7 days.
+3. **Project configuration → Environment variables**, add:
+   - `SECRET_KEY`: a long random text (it encrypts saved portal passwords; never change or lose it). To make one in PowerShell:
+     `[Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }))`
+   - `SETUP_CODE`: a secret code only you know, needed once to create the first Admin.
+4. **Deploys → Trigger deploy**. Open `https://<your-project>.netlify.app` and create the Admin using the setup code.
+
+Notes:
+- Every push to GitHub redeploys automatically.
+- Open tabs check for changes every 20 seconds (paused while the tab is hidden). Each check is one Function call, so very heavy use can go past Netlify's free limits.
+- A Netlify Function request can be at most about 6 MB, so restoring a very large backup file may fail there. If it does, restore on the local version and copy the data across.
+- The same code still runs on your PC/LAN with SQLite (`Start-Maiyam-Website.bat`). Data in the two places is separate.

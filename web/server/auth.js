@@ -1,6 +1,7 @@
 // Passwords, sessions, login throttling and role rules.
+// Everything lives in the database so it also works on serverless hosts (Netlify Functions).
 const crypto = require('crypto');
-const { db } = require('./db');
+const { open } = require('./store');
 
 const SESSION_DAYS = Number(process.env.SESSION_DAYS || 7);
 const COOKIE = 'md_sess';
@@ -34,16 +35,13 @@ function validateUsername(u) {
 
 // ---------- sessions ----------
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
-const insSession = db.prepare('INSERT INTO sessions(token_hash, user_id, expires_at) VALUES (?, ?, ?)');
-const getSession = db.prepare(`SELECT u.id, u.username, u.name, u.role, u.active, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`);
-const delSession = db.prepare('DELETE FROM sessions WHERE token_hash = ?');
-const delUserSessions = db.prepare('DELETE FROM sessions WHERE user_id = ?');
-const purge = db.prepare('DELETE FROM sessions WHERE expires_at < ?');
 
-function createSession(res, req, userId) {
+async function createSession(res, req, userId) {
+  const d = await open();
   const token = crypto.randomBytes(32).toString('hex');
   const exp = Date.now() + SESSION_DAYS * 86400000;
-  insSession.run(sha(token), userId, exp);
+  await d.run('INSERT INTO sessions(token_hash, user_id, expires_at) VALUES (?, ?, ?)', [sha(token), userId, exp]);
+  if (Math.random() < 0.05) await d.run('DELETE FROM sessions WHERE expires_at < ?', [Date.now()]); // occasional cleanup
   res.setHeader('Set-Cookie', cookieStr(req, token, SESSION_DAYS * 86400));
 }
 function cookieStr(req, value, maxAge) {
@@ -54,43 +52,53 @@ function readToken(req) {
   const m = (req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`));
   return m ? m[1] : null;
 }
-function sessionUser(req) {
+async function sessionUser(req) {
   const t = readToken(req);
   if (!t) return null;
-  const row = getSession.get(sha(t));
+  const d = await open();
+  const row = await d.get(
+    `SELECT u.id, u.username, u.name, u.role, u.active, s.expires_at
+     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, [sha(t)]);
   if (!row || row.expires_at < Date.now() || !row.active) return null;
   return { id: row.id, username: row.username, name: row.name, role: row.role };
 }
-function destroySession(req, res) {
+async function destroySession(req, res) {
   const t = readToken(req);
-  if (t) delSession.run(sha(t));
+  if (t) await (await open()).run('DELETE FROM sessions WHERE token_hash = ?', [sha(t)]);
   res.setHeader('Set-Cookie', cookieStr(req, '', 0));
 }
-setInterval(() => purge.run(Date.now()), 3600000).unref();
+const delUserSessions = async (d, userId) => d.run('DELETE FROM sessions WHERE user_id = ?', [userId]);
 
-// ---------- login throttling: 8 failures per username+IP in 15 minutes ----------
-const fails = new Map();
+// ---------- login throttling (stored in DB) ----------
 const WINDOW = 15 * 60000;
 function throttleKey(req, username) { return `${req.ip}|${String(username).toLowerCase()}`; }
-function isLocked(key, limit = 8) {
-  const f = fails.get(key);
+async function isLocked(key, limit = 8) {
+  const d = await open();
+  const f = await d.get('SELECT count, first_at FROM fails WHERE key = ?', [key]);
   if (!f) return 0;
-  if (Date.now() - f.first > WINDOW) { fails.delete(key); return 0; }
-  return f.count >= limit ? Math.ceil((f.first + WINDOW - Date.now()) / 60000) : 0;
+  if (Date.now() - f.first_at > WINDOW) { await d.run('DELETE FROM fails WHERE key = ?', [key]); return 0; }
+  return f.count >= limit ? Math.ceil((f.first_at + WINDOW - Date.now()) / 60000) : 0;
 }
-function noteFail(key) {
-  const f = fails.get(key);
-  if (!f || Date.now() - f.first > WINDOW) fails.set(key, { count: 1, first: Date.now() });
-  else f.count++;
+async function noteFail(key) {
+  const d = await open();
+  const t = Date.now();
+  await d.run(
+    `INSERT INTO fails(key, count, first_at) VALUES (?, 1, ?)
+     ON CONFLICT(key) DO UPDATE SET
+       count = CASE WHEN fails.first_at < ? THEN 1 ELSE fails.count + 1 END,
+       first_at = CASE WHEN fails.first_at < ? THEN excluded.first_at ELSE fails.first_at END`,
+    [key, t, t - WINDOW, t - WINDOW]);
 }
-const clearFails = (key) => fails.delete(key);
+const clearFails = async (key) => (await open()).run('DELETE FROM fails WHERE key = ?', [key]);
 
 // ---------- middleware ----------
-function requireAuth(req, res, next) {
-  const u = sessionUser(req);
-  if (!u) return res.status(401).json({ error: 'Login தேவை' });
-  req.user = u;
-  next();
+async function requireAuth(req, res, next) {
+  try {
+    const u = await sessionUser(req);
+    if (!u) return res.status(401).json({ error: 'Login தேவை' });
+    req.user = u;
+    next();
+  } catch (e) { next(e); }
 }
 const requireRole = (...roles) => (req, res, next) =>
   roles.includes(req.user.role) ? next() : res.status(403).json({ error: 'இந்த செயலுக்கு அனுமதி இல்லை' });
