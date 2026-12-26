@@ -2,6 +2,17 @@
 
 This is the website edition of Maiyam Desk, with three login portals: **Admin**, **Manager** and **Employee**.
 
+## Demo / prototype (no database needed)
+Open `/demo` (for example https://sevaflowweb.netlify.app/demo). It runs completely in the browser, with sample data and these demo logins:
+
+| Portal | Username | Password |
+|---|---|---|
+| Admin | `admin` | `admin123` |
+| Manager | `manager` | `manager123` |
+| Employee | `employee` | `employee123` |
+
+Demo data is saved only in that browser (localStorage). Use **Reset demo data** to start fresh and **Exit demo** to go back to the real login. These demo accounts don't exist on the real server.
+
 ## Start
 Double-click `Start-Maiyam-Website.bat`. It opens the website to other PCs on the same LAN/Wi-Fi, and the black window shows the address they should use (for example http://172.28.x.x:3000). To keep it on this PC only, use `Start-Maiyam-Website-ThisPC-Only.bat`.
 

@@ -133,6 +133,12 @@ const desk = {
 
   async exportBackup() {
     const a = document.createElement('a');
+    if (window.MAIYAM_DEMO) {
+      const blob = new Blob([JSON.stringify(await api('/api/backup'), null, 2)], { type: 'application/json' });
+      a.href = URL.createObjectURL(blob); a.download = `maiyam-demo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      return 'download';
+    }
     a.href = '/api/backup'; a.download = '';
     document.body.appendChild(a); a.click(); a.remove();
     return 'download';

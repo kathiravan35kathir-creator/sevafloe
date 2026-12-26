@@ -42,7 +42,28 @@ function setPortal(p) {
   const me = await fetch('/api/me').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (me && me.user && me.user.role === portal) { location.href = '/'; return; }
   $('#login').hidden = false;
-  if (s.error) $('#login-err').textContent = `Server பிழை: ${s.error}${s.code ? ` (${s.code})` : ''}`;
+  if (s.error) {
+    $('#login-err').textContent = `Server பிழை: ${s.error}${s.code ? ` (${s.code})` : ''}`;
+    const a = document.createElement('a');
+    a.href = '/login?demo=1&portal=admin'; a.className = 'demo-link'; a.textContent = 'அதுவரை Demo-வை முயற்சிக்க →';
+    $('#login-err').after(a);
+  }
+  if (window.MAIYAM_DEMO) {
+    const box = $('#demo-box');
+    box.hidden = false;
+    box.innerHTML = '<b>DEMO MODE</b> — data இந்த browser-ல் மட்டும் சேமிக்கப்படும். கீழே ஒன்றை click செய்யவும்:';
+    for (const u of window.MAIYAM_DEMO_USERS) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'demo-user';
+      b.textContent = `${u.role}: ${u.username} / ${u.password}`;
+      b.onclick = () => { setPortal(u.role); const f = $('#login-form'); f.username.value = u.username; f.password.value = u.password; f.requestSubmit(); };
+      box.appendChild(b);
+    }
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'demo-exit'; x.textContent = 'Demo-விலிருந்து வெளியேறு';
+    x.onclick = () => window.MAIYAM_DEMO_EXIT();
+    box.appendChild(x);
+  }
   document.querySelectorAll('.portals button').forEach((b) => { b.onclick = () => setPortal(b.dataset.p); });
   setPortal(portal);
   $('#pw-eye').onclick = () => { const i = $('#login-form').password; i.type = i.type === 'password' ? 'text' : 'password'; };

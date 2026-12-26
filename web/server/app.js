@@ -276,7 +276,10 @@ function createApp({ serveStatic = true } = {}) {
       if (u && u.role === p) return res.redirect('/');
       res.redirect(`/login?portal=${p}`);
     })));
-    app.get('/', h(async (req, res) => ((await A.sessionUser(req)) ? page('index.html')(req, res) : res.redirect('/login'))));
+    app.get('/demo', (_req, res) => res.redirect('/login?demo=1&portal=admin'));
+    // In demo mode the browser answers /api itself, so the page is served without a server session.
+    const demoCookie = (req) => /(?:^|;\s*)md_demo=1(?:;|$)/.test(req.headers.cookie || '');
+    app.get('/', h(async (req, res) => ((demoCookie(req) || (await A.sessionUser(req))) ? page('index.html')(req, res) : res.redirect('/login'))));
     app.use(express.static(PUBLIC, { index: false, maxAge: 0 }));
   }
 

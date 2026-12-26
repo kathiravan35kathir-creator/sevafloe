@@ -87,6 +87,15 @@ function buildShell() {
   document.body.dataset.role = u.role;
   $('#me-btn').onclick = () => users.openMyAccount();
   $('#logout-btn').onclick = () => desk.logout();
+  if (window.MAIYAM_DEMO && !document.querySelector('.demo-banner')) {
+    const bar = document.createElement('div');
+    bar.className = 'demo-banner';
+    bar.innerHTML = '<span title="Sample data, saved only in this browser. Do not enter real customer details."><b>DEMO</b> · sample data</span>';
+    const reset = document.createElement('button'); reset.textContent = 'Reset demo data'; reset.onclick = () => window.MAIYAM_DEMO_RESET();
+    const exit = document.createElement('button'); exit.textContent = 'Exit demo'; exit.onclick = () => window.MAIYAM_DEMO_EXIT();
+    bar.append(reset, exit);
+    document.body.prepend(bar);
+  }
   store.onChange(updateBadges);
 
   $('#theme-btn').onclick = () => {
